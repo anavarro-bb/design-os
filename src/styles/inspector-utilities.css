@@ -1,0 +1,131 @@
+/* The preview frame's own stylesheet: src/app/frame/layout.tsx imports it, so
+   Next loads it for /frame/* and leaves it off the chrome's routes. Every class
+   below is applied to an element inside the frame - the chrome's own UI never
+   carries a runtime-generated utility - and the set put every chrome page over
+   this project's 50 kB CSS budget.
+
+   That makes this a second Tailwind entry point, which is also what
+   `@source inline()` needs to be read at all: it is only honoured after an
+   `@import "tailwindcss"`. The three imports below are what that one would
+   expand to, minus the preflight the chrome's own bundle already loads in this
+   document: the default theme, the design system's theme keys (shared with
+   globals.css), and the utilities the safelist draws from. `source(none)` keeps
+   automatic source detection off, so the chrome's classes are not compiled into
+   this bundle as well.
+
+   The theme is imported here rather than taken from globals.css by reference,
+   which is what this file used to do. A referenced theme emits no variables of
+   its own, so Tailwind inlines each one's fallback into every rule that reads
+   it - `var(--spacing,.25rem)`, `var(--color-emerald-500,#00bb7f)` - which cost
+   245 kB raw and 33 kB gzipped across the safelist, and was not self-contained
+   either: globals.css emits only the theme keys the chrome itself uses, so
+   `font-bold` and `bg-emerald-500` read variables that existed nowhere and
+   silently computed 400 and no colour at all. Imported directly, the keys the
+   safelist needs are emitted once in this bundle's own `:root` and every rule
+   reads them plainly.
+
+   No `dark:` utility is safelisted, so globals.css's `.shell-dark` variant is
+   not needed here; a dark variant added below would compile against Tailwind's
+   default media query instead, so move `@custom-variant dark` into
+   system-theme.css if that day comes. */
+@import "tailwindcss/theme.css" layer(theme) source(none);
+@import "./system-theme.css" source(none);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Every utility the Style panel (src/components/shell/panels/layer-style.tsx)
+   can write onto a selected layer, declared so Tailwind compiles it.
+
+   Tailwind only emits the class strings it can see in the source. The panel
+   builds its classes at runtime from its axis data, so Tailwind never sees
+   them: the class landed in the DOM and the element did not move. Everything
+   below is the same data as the panel's, in Tailwind v4's `@source inline()`
+   form (v4 has no `safelist` key).
+
+   Two kinds of axis:
+   - The selects and segmented groups have closed option lists, so these are
+     exact and cannot drift - each line is its axis's `options` verbatim.
+   - The TokenField axes (size, spacing, radius, border, opacity, colour) are
+     free text, so no finite list can be complete. They are covered over
+     Tailwind's own default scales, which are what the panel already assumes
+     (SPACING_PX = 4, TEXT_SIZE_PX, the @theme inline token names). A value
+     outside them still compiles to nothing - see README's note. */
+
+/* ── Closed option lists ─────────────────────────────────────────────────── */
+
+/* FLOW_OPTIONS + FLOW_CLEAR */
+@source inline("{block,inline-block,flex,inline-flex,grid,flex-row,flex-row-reverse,flex-col,flex-col-reverse}");
+/* ITEMS_OPTIONS + ITEMS_CLEAR, JUSTIFY_OPTIONS */
+@source inline("items-{start,center,end,stretch,baseline}");
+@source inline("justify-{start,center,end,between,evenly}");
+/* TEXT_ALIGN, TEXT_TRANSFORM, DECORATION, TRUNCATE */
+@source inline("text-{left,center,right,justify}");
+@source inline("{uppercase,lowercase,capitalize,normal-case}");
+@source inline("{underline,line-through,no-underline}");
+@source inline("{truncate,whitespace-nowrap,line-clamp-2,line-clamp-3}");
+/* TEXT_SIZE_OPTIONS, FONT_FAMILY_OPTIONS, FONT_WEIGHT_OPTIONS */
+@source inline("text-{xs,sm,base,lg,xl,2xl,3xl,4xl}");
+@source inline("font-{sans,serif,mono}");
+@source inline("font-{thin,extralight,light,normal,medium,semibold,bold,extrabold,black}");
+/* TRACKING_OPTIONS, LEADING_OPTIONS */
+@source inline("tracking-{tighter,tight,normal,wide,wider,widest}");
+@source inline("leading-{none,tight,snug,normal,relaxed,loose}");
+/* BORDER_SECTION's border style */
+@source inline("border-{solid,dashed,dotted,double,none}");
+
+/* ── Free-text scale axes, over Tailwind's default scales ────────────────── */
+
+/* SPACE, MARGIN, GAP and the size rows: the spacing scale. */
+@source inline("{p,px,py,pt,pr,pb,pl,m,mx,my,mt,mr,mb,ml,gap,w,h,min-w,min-h,max-w,max-h}-{{0..64},72,80,96,0.5,1.5,2.5,3.5,px}");
+/* MARGIN also takes auto and negative steps (see `prefixed`). */
+@source inline("{m,mx,my,mt,mr,mb,ml}-auto");
+@source inline("-{m,mx,my,mt,mr,mb,ml}-{{0..64},72,80,96,0.5,1.5,2.5,3.5,px}");
+/* The keywords `isScaleValue` recognises, plus the fraction and container
+   widths a size field accepts. */
+@source inline("{w,h,min-w,min-h,max-w,max-h}-{auto,full,screen,min,max,fit}");
+@source inline("{w,h}-{1,2,3,4,5,6,7,8,9,10,11}/12");
+@source inline("{w,h}-{1/2,1/3,2/3,1/4,3/4,1/5,2/5,3/5,4/5,1/6,5/6}");
+@source inline("max-w-{xs,sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl,7xl,prose,none}");
+@source inline("max-h-none");
+
+/* Transform: the Move row writes translate-x and translate-y on the spacing
+   scale (and its negatives); Rotate and Scale write their own fixed steps. */
+@source inline("{translate-x,translate-y}-{{0..64},72,80,96,0.5,1.5,2.5,3.5,px,full}");
+@source inline("-{translate-x,translate-y}-{{0..64},72,80,96,0.5,1.5,2.5,3.5,px,full}");
+@source inline("rotate-{0,1,2,3,6,12,45,90,180}");
+@source inline("-rotate-{1,2,3,6,12,45,90,180}");
+@source inline("scale-{0,50,75,90,95,100,105,110,125,150}");
+
+/* RADIUS: `rounded` plus its two axes and four corners, over --radius-*. */
+@source inline("{rounded,rounded-t,rounded-b,rounded-tl,rounded-tr,rounded-br,rounded-bl}");
+@source inline("{rounded,rounded-t,rounded-b,rounded-tl,rounded-tr,rounded-br,rounded-bl}-{none,xs,sm,md,lg,xl,2xl,3xl,4xl,full}");
+
+/* Border, ring and decoration widths; opacity; blur and shadow steps. */
+@source inline("{border,ring,ring-offset,decoration}-{0..8}");
+@source inline("{border,ring}");
+@source inline("decoration-{auto,from-font}");
+@source inline("opacity-{0..100}");
+@source inline("backdrop-blur-{none,xs,sm,md,lg,xl,2xl,3xl}");
+@source inline("shadow-{2xs,xs,sm,md,lg,xl,2xl,none}");
+
+/* ── Colour axes ─────────────────────────────────────────────────────────── */
+
+/* Text, background, border, ring, ring-offset and decoration colour: the
+   palette, the keywords, and the system's own tokens (the @theme inline
+   mapping in globals.css is the list). */
+@source inline("{text,bg,border,ring,ring-offset,decoration}-{black,white,transparent,current,inherit}");
+@source inline("{text,bg,border,ring,ring-offset,decoration}-{red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,indigo,violet,purple,fuchsia,pink,rose,slate,gray,zinc,neutral,stone}-{50,{100..900..100},950}");
+@source inline("{text,bg,border,ring,ring-offset,decoration}-{background,foreground,card,card-foreground,popover,popover-foreground,primary,primary-foreground,secondary,secondary-foreground,muted,muted-foreground,accent,accent-foreground,destructive,border,input,ring,chart-1,chart-2,chart-3,chart-4,chart-5,sidebar,sidebar-foreground,sidebar-primary,sidebar-primary-foreground,sidebar-accent,sidebar-accent-foreground,sidebar-border,sidebar-ring}");
+/* TextColorRow is the only axis with an `/opacity` field, so the modifier is
+   carried on text colour alone, over the tokens preview-theme.css defines.
+   Tailwind emits each of these twice (a color-mix() rule and its @supports
+   fallback), which is why the set is kept to the tokens and 5% steps. */
+@source inline("text-{background,foreground,card,card-foreground,popover,popover-foreground,primary,primary-foreground,secondary,secondary-foreground,muted,muted-foreground,accent,accent-foreground,destructive,border,input,ring}/{5..95..5}");
+
+/* ── The TW/PX chip ──────────────────────────────────────────────────────── */
+
+/* `toggleScaleValue` rewrites a step as the pixel length it resolves to, at
+   SPACING_PX = 4 - so from the steps above the chip can only ever produce a
+   multiple of 4, or 2/6/10/14 from the half steps. Dividing those back by 4
+   lands on a step that is itself above, so the round trip is closed. */
+@source inline("{p,px,py,pt,pr,pb,pl,m,mx,my,mt,mr,mb,ml,gap,w,h,min-w,min-h,max-w,max-h}-[{{0..256..4},288,320,384,2,6,10,14}px]");
+@source inline("-{m,mx,my,mt,mr,mb,ml}-[{{0..256..4},288,320,384,2,6,10,14}px]");

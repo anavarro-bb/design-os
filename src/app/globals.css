@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/preview-theme.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* The theme keys the design system maps; shared with the preview frame's own
+   stylesheet (src/styles/inspector-utilities.css). */
+@import "../styles/system-theme.css";
+
+/* Dark variant follows the reference app's .shell-dark scope, not a media query,
+   so nested preview scopes can opt into either theme independently. */
+@custom-variant dark (&:where(.shell-dark, .shell-dark *));
+
+/* next-themes writes one of these onto <html>; .shell carries the token layer. */
+.shell-light {
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--app-canvas);
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--app-selection);
+}
+
+/* A canvas zoom change rewrites every length in the preview, so the registry's
+   own `transition-all` would animate every card at once — on the Overview
+   board that is ~1,600 button transitions per zoom step, each of them
+   re-invalidating style and layout for as long as it runs, which halved the
+   frame rate of a pinch. The canvas marks the preview's document while the
+   zoom is in flight (see canvas-surface.tsx); a zoom is not an animation. */
+[data-canvas-zooming] *,
+[data-canvas-zooming] *::before,
+[data-canvas-zooming] *::after {
+  transition: none !important;
+}
+
+:focus-visible {
+  outline: var(--app-focus-ring-width) solid var(--app-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Reference app's loaded-font variant of the family tokens. */
+.shell {
+  --app-font-sans: var(--font-inter), ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --app-font-mono: var(--font-jetbrains-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Chrome-rendered registry components (dropdowns, dialogs, inputs) resolve the
+   shadcn tokens too, and their popups portal to <body>, outside .shell. The
+   mapping is written on html and body explicitly: a bare :root rule here gets
+   folded into the adjacent .shell rule by the CSS minifier. .preview redefines
+   these, so previews are unaffected. */
+html,
+body {
+  --background: var(--app-surface);
+  --foreground: var(--app-fg);
+  --card: var(--app-surface-raised);
+  --card-foreground: var(--app-fg);
+  --popover: var(--app-surface-raised);
+  --popover-foreground: var(--app-fg);
+  --primary: var(--app-accent);
+  --primary-foreground: var(--app-accent-contrast);
+  --secondary: var(--app-surface-sunken);
+  --secondary-foreground: var(--app-fg);
+  --muted: var(--app-surface-sunken);
+  --muted-foreground: var(--app-fg-muted);
+  --accent: var(--app-surface-hover);
+  --accent-foreground: var(--app-fg);
+  --destructive: var(--app-danger);
+  --border: var(--app-line);
+  --input: var(--app-line);
+  --ring: var(--app-focus-ring);
+  --radius: var(--app-radius-popup);
+}
